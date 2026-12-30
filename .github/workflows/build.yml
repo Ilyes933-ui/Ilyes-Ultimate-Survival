@@ -1,0 +1,52 @@
+name: Build Ilyes Ultimate Survival
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate pack manifests
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for path in [Path("behavior_pack/manifest.json"), Path("resource_pack/manifest.json")]:
+              data = json.loads(path.read_text(encoding="utf-8"))
+              assert data.get("format_version") == 2, f"Invalid format_version: {path}"
+              assert data.get("header", {}).get("uuid"), f"Missing header UUID: {path}"
+              assert data.get("modules"), f"Missing modules: {path}"
+          print("Manifest JSON validation passed.")
+          PY
+
+      - name: Package behavior pack
+        run: |
+          cd behavior_pack
+          zip -qr ../Ilyes-Ultimate-Survival-BP.mcpack .
+
+      - name: Package resource pack
+        run: |
+          cd resource_pack
+          zip -qr ../Ilyes-Ultimate-Survival-RP.mcpack .
+
+      - name: Create combined add-on archive
+        run: |
+          mkdir -p release
+          cp Ilyes-Ultimate-Survival-BP.mcpack Ilyes-Ultimate-Survival-RP.mcpack release/
+          cd release
+          zip -qr ../Ilyes-Ultimate-Survival.mcaddon .
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ilyes-Ultimate-Survival
+          path: |
+            Ilyes-Ultimate-Survival-BP.mcpack
+            Ilyes-Ultimate-Survival-RP.mcpack
+            Ilyes-Ultimate-Survival.mcaddon
