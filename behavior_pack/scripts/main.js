@@ -137,12 +137,20 @@ function sameBlock(dimension, location, expectedType) {
 
 function connectedBlocks(dimension, start, typeId, limit) {
   const found = [];
-  const queue = [{ x: start.x, y: start.y, z: start.z }];
+  // The original block has already been broken when this after-event fires.
+  // Start from its six neighbors rather than requiring the original block to still exist.
+  const queue = [];
   const visited = new Set([key(start)]);
   const directions = [
     [1, 0, 0], [-1, 0, 0], [0, 1, 0],
     [0, -1, 0], [0, 0, 1], [0, 0, -1]
   ];
+
+  for (const [dx, dy, dz] of directions) {
+    const next = { x: start.x + dx, y: start.y + dy, z: start.z + dz };
+    visited.add(key(next));
+    if (sameBlock(dimension, next, typeId)) queue.push(next);
+  }
 
   while (queue.length && found.length < limit) {
     const current = queue.shift();
