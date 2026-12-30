@@ -26,7 +26,7 @@ jobs:
           PY
 
       - name: Check JavaScript syntax
-        run: node --check behavior_pack/scripts/main.js
+        run: node --input-type=module --check < behavior_pack/scripts/main.js
 
       - name: Package behavior pack
         run: |
