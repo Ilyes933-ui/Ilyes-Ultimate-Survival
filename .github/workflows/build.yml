@@ -25,6 +25,9 @@ jobs:
           print("Manifest JSON validation passed.")
           PY
 
+      - name: Check JavaScript syntax
+        run: node --check behavior_pack/scripts/main.js
+
       - name: Package behavior pack
         run: |
           cd behavior_pack
@@ -38,9 +41,10 @@ jobs:
       - name: Create combined add-on archive
         run: |
           mkdir -p release
-          cp Ilyes-Ultimate-Survival-BP.mcpack Ilyes-Ultimate-Survival-RP.mcpack release/
+          cp -R behavior_pack release/behavior_pack
+          cp -R resource_pack release/resource_pack
           cd release
-          zip -qr ../Ilyes-Ultimate-Survival.mcaddon .
+          zip -qr ../Ilyes-Ultimate-Survival.mcaddon behavior_pack resource_pack
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
