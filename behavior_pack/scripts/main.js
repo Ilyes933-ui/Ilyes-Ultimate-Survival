@@ -7,8 +7,6 @@ const CONFIG = {
   autoNightVision: true,
   maxTreeBlocks: 64,
   maxOreBlocks: 32,
-  darknessNightStart: 13000,
-  darknessNightEnd: 23000,
   language: "en"
 };
 
@@ -141,10 +139,17 @@ function connectedBlocks(dimension, start, typeId, limit) {
   // Start from its six neighbors rather than requiring the original block to still exist.
   const queue = [];
   const visited = new Set([key(start)]);
-  const directions = [
-    [1, 0, 0], [-1, 0, 0], [0, 1, 0],
-    [0, -1, 0], [0, 0, 1], [0, 0, -1]
-  ];
+  const directions = [];
+  const isTreeBlock = LOG_SUFFIXES.some((suffix) => typeId.endsWith(suffix));
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const distance = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
+        if (distance === 0) continue;
+        if (isTreeBlock || distance === 1) directions.push([dx, dy, dz]);
+      }
+    }
+  }
 
   for (const [dx, dy, dz] of directions) {
     const next = { x: start.x + dx, y: start.y + dy, z: start.z + dz };
@@ -193,7 +198,7 @@ function processConnectedBreak(event) {
   if (!tool) return;
 
   const treeMode = CONFIG.treeFelling && isLog(brokenType) && isAxe(tool.typeId);
-  const oreMode = CONFIG.veinMining && Object.hasOwn(ORE_DROPS, brokenType) && isPickaxe(tool.typeId);
+  const oreMode = CONFIG.veinMining && Object.prototype.hasOwnProperty.call(ORE_DROPS, brokenType) && isPickaxe(tool.typeId);
   if (!treeMode && !oreMode) return;
 
   const cap = treeMode ? CONFIG.maxTreeBlocks : CONFIG.maxOreBlocks;
