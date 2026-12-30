@@ -1,4 +1,5 @@
 import { world, system, ItemStack, EquipmentSlot } from "@minecraft/server";
+import { ActionFormData } from "@minecraft/server-ui";
 
 const CONFIG = {
   treeFelling: true,
@@ -48,6 +49,35 @@ const TEXT = {
     status: "إضافة Ilyes Ultimate Survival تعمل."
   }
 };
+
+function statusLabel(enabled) {
+  const lang = CONFIG.language === "ar" ? "ar" : "en";
+  return enabled ? TEXT[lang].enabled : TEXT[lang].disabled;
+}
+
+function openSettings(player) {
+  const ar = CONFIG.language === "ar";
+  const labels = ar
+    ? ["إعدادات Ilyes Ultimate Survival", "قطع الأشجار", "تعدين الخامات المتصلة", "الرؤية الليلية التلقائية", "تغيير اللغة", "إغلاق"]
+    : ["Ilyes Ultimate Survival Settings", "Tree Felling", "Vein Mining", "Automatic Night Vision", "Change Language", "Close"];
+  const form = new ActionFormData()
+    .title(labels[0])
+    .body(ar ? "اختر إعداداً باستخدام أزرار يد التحكم." : "Choose a setting using your controller.")
+    .button(`${labels[1]}: ${statusLabel(CONFIG.treeFelling)}`)
+    .button(`${labels[2]}: ${statusLabel(CONFIG.veinMining)}`)
+    .button(`${labels[3]}: ${statusLabel(CONFIG.autoNightVision)}`)
+    .button(labels[4])
+    .button(labels[5]);
+
+  form.show(player).then((response) => {
+    if (response.canceled || response.selection === undefined) return;
+    if (response.selection === 0) CONFIG.treeFelling = !CONFIG.treeFelling;
+    if (response.selection === 1) CONFIG.veinMining = !CONFIG.veinMining;
+    if (response.selection === 2) CONFIG.autoNightVision = !CONFIG.autoNightVision;
+    if (response.selection === 3) CONFIG.language = CONFIG.language === "ar" ? "en" : "ar";
+    if (response.selection <= 3) system.run(() => openSettings(player));
+  }).catch((error) => console.warn(`[IUS] Settings form error: ${error}`));
+}
 
 function msg(player, key) {
   const lang = CONFIG.language === "ar" ? "ar" : "en";
@@ -195,34 +225,28 @@ world.beforeEvents.chatSend.subscribe((event) => {
   event.cancel = true;
   system.run(() => {
     msg(event.sender, "status");
-    msg(event.sender, "help");
+    openSettings(event.sender);
   });
 });
 
-function isNight(time) {
-  return time >= CONFIG.darknessNightStart || time <= CONFIG.darknessNightEnd - 24000;
-}
-
 system.runInterval(() => {
   if (!CONFIG.autoNightVision) return;
-  const time = world.getTimeOfDay();
-  const night = time >= CONFIG.darknessNightStart && time <= CONFIG.darknessNightEnd;
 
   for (const player of world.getAllPlayers()) {
     try {
-      if (night) {
-        player.addEffect("night_vision", 260, {
+      const lightLevel = player.dimension.getLightLevel(player.location);
+      if (lightLevel <= 7) {
+        // Refresh briefly while dark; when it becomes bright, the effect expires naturally.
+        // This avoids deleting a longer night-vision effect supplied by another source.
+        player.addEffect("night_vision", 45, {
           amplifier: 0,
           showParticles: false
         });
-      } else {
-        // The short refresh window expires naturally during daytime.
-        // We deliberately do not remove effects that may come from other sources.
       }
     } catch {
-      // Player may be changing dimensions or not fully initialized.
+      // Player may be changing dimensions or standing in an unloaded area.
     }
   }
-}, 200);
+}, 20);
 
 console.warn("[IUS] Ilyes Ultimate Survival script loaded.");
